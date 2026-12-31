@@ -1,0 +1,15 @@
+namespace digits
+
+priv fn digit_sum(n: u64) -> u64 {
+    if n < 10 { return n }
+    n % 10 + digit_sum(n / 10)
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let value: u64 = 253
+    let total = digit_sum(value)
+    std.sys.Stdio.write_out("Digit sum: $total\n")?
+}

@@ -1,0 +1,14 @@
+namespace labels
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let tags = "oak elm oak"
+    let seen: Set<str> = Set.new()
+    for tag in tags.split(" ") {
+        if tag.is_empty() { continue }
+        let _ = seen.insert(tag.clone())
+    }
+    std.sys.Stdio.write_out("${seen.len()} unique\n")?
+}

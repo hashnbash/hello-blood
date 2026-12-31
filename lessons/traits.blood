@@ -1,0 +1,23 @@
+namespace fares
+
+priv trait Billable {
+    fn cents(item: Self) -> u64
+}
+
+priv struct Ride { stops: u64 }
+
+impl Billable for Ride {
+    fn cents(item: Self) -> u64 {
+        125 + 25 * item.stops
+    }
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let stops: u64 = 3
+    let ride = Ride { stops }
+    let fare = ride.cents()
+    std.sys.Stdio.write_out("Fare: $fare cents\n")?
+}

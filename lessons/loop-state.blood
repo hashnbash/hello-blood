@@ -1,0 +1,16 @@
+namespace sequence
+
+priv fn fibonacci(n: u64) -> u64 {
+    loop (i: u64 = 0, a: u64 = 0, b: u64 = 1) {
+        if i == n { break a }
+        continue(i + 1, b, a + b)
+    }
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let index: u64 = 5
+    std.sys.Stdio.write_out("${fibonacci(index)}\n")?
+}

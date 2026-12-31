@@ -1,0 +1,18 @@
+namespace even_numbers
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let count: u64 = 3
+    let sum = provide { std.mem.Arena } {
+        let scratch = std.slice.new<u64>(count, 0)
+        for i in 0..count {
+            scratch[i] = (i + 1) * 2
+        }
+        let total: u64 = 0
+        for n in scratch { total += n }
+        total
+    }
+    std.sys.Stdio.write_out("Even sum: $sum\n")?
+}

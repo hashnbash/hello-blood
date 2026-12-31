@@ -1,0 +1,23 @@
+namespace budgets
+
+priv fn count_seats(rows: u64) -> u64 {
+    let seats: u64 = 0
+    for row in 1..=rows {
+        seats += row
+    }
+    seats
+}
+
+@budget(max_steps: 1024)
+priv fn trial_count(rows: u64) -> u64 {
+    count_seats(rows)
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let rows: u64 = 3
+    let seats = trial_count(rows)
+    std.sys.Stdio.write_out("Seats: $seats\n")?
+}

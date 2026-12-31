@@ -1,0 +1,11 @@
+namespace cities
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let input = "  Oslo  "
+    let city = input.trim()
+    let label = "$city: ${city.len()} bytes"
+    std.sys.Stdio.write_out("$label\n")?
+}

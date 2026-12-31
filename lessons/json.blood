@@ -1,0 +1,21 @@
+namespace reading_json
+
+@derive(std.Json)
+priv struct Bookmark {
+    @std.Json(rename: "name") title: str
+    page: u64
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, std.json.Bad }
+{
+    let page: u64 = 12
+    let bookmark = Bookmark { title: "Atlas", page }
+    let wire = std.json.encode(bookmark)
+    let saved = std.json.decode<Bookmark>(wire)?
+
+    std.sys.Stdio.write_out("$wire\n")?
+    let label = "${saved.title}, page ${saved.page}"
+    std.sys.Stdio.write_out("$label\n")?
+}

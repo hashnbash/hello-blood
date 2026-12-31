@@ -1,0 +1,12 @@
+namespace deliveries
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let subject = "Draft"
+    let inbox: Vec<str> = []
+    inbox.push(move subject)
+    let received: view str = inbox[0]
+    std.sys.Stdio.write_out("Inbox: $received\n")?
+}

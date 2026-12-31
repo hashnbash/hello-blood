@@ -1,0 +1,125 @@
+namespace blood.drive
+
+priv struct CourseError {
+    priv message: str
+}
+
+@derive(Copy)
+priv enum CourseMode { Program, Package, Tests, Cli }
+
+priv struct CourseSession {
+    priv session: blood.query.QuerySession
+    priv products: Vec<blood_core.Product>
+    priv catalog: Vec<blood_core.DefEntry>
+    priv registry: Vec<V2Decl>
+    priv sites: ImportSites
+}
+
+/// Packed declarations: little-endian byte lengths for a path and its text, then both strings.
+priv fn course_library(bytes: [u8]) -> Vec<blood.ingest.SourceUnit> fails { CourseError, std.Malformed } {
+    let units: Vec<blood.ingest.SourceUnit> = []
+    let at = 0u64
+    while at < bytes.len() {
+        if bytes.len() - at < 8u64 { fail CourseError { message: "Truncated library header." } }
+        let path_len = std.bytes.load_u32_le(bytes, at).to_u64()
+        let text_len = std.bytes.load_u32_le(bytes, at + 4u64).to_u64()
+        let start = at + 8u64
+        let middle = start + path_len
+        at = middle + text_len
+        if at > bytes.len() { fail CourseError { message: "Truncated library file." } }
+        units.push(blood.ingest.SourceUnit {
+            path: std.bytes.to_str(bytes[start..middle])?,
+            text: std.bytes.to_str(bytes[middle..at])?,
+            batch: "std",
+        })
+    }
+    move units
+}
+
+priv fn course_file(path: str, move text: str) -> blood.ingest.SourceUnit {
+    blood.ingest.SourceUnit { path: path.clone(), batch: "example", text: move text }
+}
+
+/// Both the native dependency collector and the browser use the same compiler queries.
+priv fn inspect_course(move units: Vec<blood.ingest.SourceUnit>, mode: CourseMode) -> CourseSession
+needs { std.sys.Fs, std.sys.Process }
+fails { CourseError } {
+    let cuts = blood.store_v2.Cuts {}
+    try {
+        std.sys.Fs.make_dir_all("/cache")?
+        blood.store_v2.initialize("/store", blood.query.IMAGE_WRITER, blood.query.IMAGE_BRANCH, mut cuts)?
+    } catch { _ => fail CourseError { message: "Could not initialize the compiler." } }
+    let owner = blood.store_v2.recover_tip("/store") ?? fail CourseError { message: "Could not open the compiler store." }
+    let caps = blood.Cap.Scheduler.bit()
+    if !(mode is .Tests) { caps = caps | blood.Cap.Stdio.bit() }
+    if mode is .Cli { caps = caps | blood.Cap.Env.bit() }
+    let pkg = blood.PkgMeta {
+        id: blood.PackageId.of_root("src"), trust: .User, allow_ffi: false,
+        is_root: true, is_external: false, caps,
+        test_caps: 0, root: "src", entry: "",
+    }
+    let std_pkg = blood.PkgMeta {
+        id: blood.PackageId.of_root("std"), trust: .Std, allow_ffi: false,
+        is_root: true, is_external: false, caps: blood.Cap.Unsafe.bit(),
+        test_caps: 0, root: "std", entry: "",
+    }
+    let names = Map.new<blood.PackageId, str>()
+    names.insert(pkg.id, "example")
+    names.insert(std_pkg.id, "std")
+    let ops: Vec<blood.ingest.DeltaOp> = []
+    for unit in move units { ops.push(.Upsert { unit: move unit }) }
+    let delta = blood.ingest.IngestDelta { pkgs: [pkg.clone(), std_pkg.clone()], ops: move ops }
+    let registry: Vec<V2Decl> = []
+    let sites = ImportSites {}
+    let edits = import_query_edits(mut owner, QueryStd {}, delta, .WhenClean, [], 1, names, mut registry, mut sites) catch {
+        ImportFault.Rejected(files) => {
+            for item in files {
+                if item.diags.len() == 0 { continue }
+                let fault = blood.drive_core.Fault.rejected(.Load, item.path, item.diags)
+                let message = blood.diag.render_fault_with_context(fault, load_context(delta, item.path), .Compact)
+                fail CourseError { message: move message }
+            }
+            fail CourseError { message: "Source rejected." }
+        }
+        _ => fail CourseError { message: "Could not load source." }
+    }
+    let catalog = try {
+        let _ = blood.query.ingest_k2(mut owner, move edits)?
+        owner.admit_catalog()?
+    } catch { _ => fail CourseError { message: "Could not read the program declarations." } }
+    let products = if mode is .Tests {
+        course_test_products(registry, catalog)?
+    } else {
+        let entry = catalog.find { row => row.name.pkg == "example" && row.name.ns == "course_capture" && row.name.label == "main" }
+        let .Some(row) = entry else { fail CourseError { message: "Missing entry point." } }
+        let roots: Vec<blood_core.Product> = [blood.query.member_product(row.id, .Link)]
+        move roots
+    }
+    let target = qv2_runtime(mut owner, registry, blood.query.CloseTarget {
+        triple: "wasm32-wasip1", runtime_policy: .OmitImplicit,
+    })
+    let fence = blood.store_v2.Store.new(blood.query.IMAGE_WRITER, blood.query.IMAGE_BRANCH).fence()
+    let space = blood_core.CacheSpace { toolchain: fence.exact, format: blood_core.CACHE_FORMAT }
+    let domain = blood_core.DomainDigest { space, policy: fence.scope }
+    let request = blood.query.QueryRequest {
+        cache_dir: "/cache", mode: .Cold, index: .Selection, backing_access: .ReadOnly,
+        domains: blood.query.StageDomains {
+            expand: domain, contract: domain, check: domain, access: domain, emit: domain,
+            bake: domain, instance: domain, link: domain, tests: domain,
+        },
+        ban: blood.query.BanFence { space, state: .Clean, epoch: 1 },
+        scope: .Roots(products.clone()), durable: ["std"],
+    }
+    request.parameters.insert(blood.query.close_target_key(), blood_core.packed(target))
+    request.parameters.insert(blood.query.pkg_meta_key("example"), blood_core.packed(pkg))
+    request.parameters.insert(blood.query.pkg_meta_key("std"), blood_core.packed(std_pkg))
+    let session = blood.query.QuerySession.inspect(move owner, request) ?? fail CourseError { message: "Could not check this program." }
+    if !session.is_clean() {
+        let contexts = query_issue_contexts(mut session, sites)
+        let messages = qv2_messages(session.result.issues.view_of(), contexts) ?? []
+        session.close()
+        if messages.len() > 0u64 { fail CourseError { message: messages[0].clone() } }
+        fail CourseError { message: "Checker rejected this program." }
+    }
+    CourseSession { session: move session, products: move products, catalog: move catalog, registry: move registry, sites: move sites }
+}

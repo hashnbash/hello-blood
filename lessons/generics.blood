@@ -1,0 +1,17 @@
+namespace comparisons
+
+priv fn same<T: Eq>(a: T, b: T) -> bool {
+    a == b
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let guess: u64 = 5
+    let secret: u64 = 7
+    let number_ok = same(guess, secret)
+    let word_ok = same("fern", "fern")
+    let report = "Number: $number_ok, word: $word_ok"
+    std.sys.Stdio.write_out("$report\n")?
+}

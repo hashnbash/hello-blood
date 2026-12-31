@@ -1,0 +1,13 @@
+namespace greeting_bytes
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let ending: u8 = 33
+    let bytes = std.bytes.Bytes.new()
+    bytes.push_bytes(b"Hi")
+    bytes.push_byte(ending)
+    let text = bytes.to_str() ?? "Invalid UTF-8"
+    std.sys.Stdio.write_out("$text\n")?
+}

@@ -1,0 +1,21 @@
+namespace shelves
+
+priv fn total(stock: Vec<u64>) -> u64 {
+    stock[0] + stock[1]
+}
+
+priv fn restock(mut stock: Vec<u64>, delivery: u64) {
+    stock[0] += delivery
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let delivery: u64 = 3
+    let stock: Vec<u64> = [4, 7]
+    let before = total(stock)
+    restock(mut stock, delivery)
+    let after = total(stock)
+    std.sys.Stdio.write_out("Stock: $before -> $after\n")?
+}

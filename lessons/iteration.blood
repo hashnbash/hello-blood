@@ -1,0 +1,25 @@
+namespace iteration
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let adjustment: u64 = 2
+    let numbers: Vec<u64> = [2, 4, 6]
+
+    let before: u64 = 0
+    for number in numbers {
+        before += number
+    }
+
+    for number in mut numbers {
+        number += adjustment
+    }
+
+    let after: u64 = 0
+    for number in move numbers {
+        after += number
+    }
+
+    std.sys.Stdio.write_out("Total: $before -> $after\n")?
+}

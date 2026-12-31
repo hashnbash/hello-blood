@@ -1,0 +1,17 @@
+namespace seats
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let start: u64 = 5
+    let found: u64 = 0
+    for seat in 1..=12u64 {
+        if seat % 2 != 0 { continue }
+        if seat >= start {
+            found = seat
+            break
+        }
+    }
+    std.sys.Stdio.write_out("Seat: $found\n")?
+}

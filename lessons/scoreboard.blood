@@ -1,0 +1,57 @@
+namespace scoreboard
+
+priv struct Standing {
+    priv name: str,
+    priv points: u64,
+}
+
+priv fn rank(log: str) -> Vec<Standing> {
+    let totals: Map<str, u64> = Map.new()
+    for row in log.split(";") {
+        let pair: Option<std.text.Pair> =
+            try std.text.split_once(row, "=")
+        let .Some(entry) = pair else { continue }
+        let name = entry.before.trim()
+        if name.is_empty() { continue }
+        let score: Option<u64> =
+            try std.num.parse_u64(entry.after.trim())
+        let .Some(points) = score else { continue }
+        let old = totals.lookup(name) ?? 0
+        let sum: Option<u64> =
+            try old.checked_add(points)
+        let .Some(total) = sum else { continue }
+        totals.insert(name, total)
+    }
+    let rows: Vec<Standing> = []
+    for name in totals.keys_view() {
+        let points = totals.lookup(name) ?? 0
+        let standing = Standing {
+            name: name.clone(),
+            points,
+        }
+        rows.push(move standing)
+    }
+    rows.sort_by { a, b =>
+        b.points.cmp(a.points).then(a.name.cmp(b.name))
+    }
+    rows
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let log = "Zoe=9;Ada=4;Zoe=2;Kai=oops;Ada=3;Kai=2"
+    let rows = rank(log)
+    if rows.is_empty() {
+        std.sys.Stdio.write_out("No valid scores\n")?
+        return
+    }
+    let place: u64 = 1
+    for row in rows {
+        std.sys.Stdio.write_out(
+            "$place. ${row.name}: ${row.points}\n"
+        )?
+        place += 1
+    }
+}

@@ -1,0 +1,10 @@
+namespace welcome.greetings
+
+pub fn format(name: str) -> str {
+    let word = salutation()
+    "$word, $name!\n"
+}
+
+priv fn salutation() -> str {
+    "Hello"
+}

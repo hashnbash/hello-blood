@@ -1,0 +1,36 @@
+namespace wiring
+
+priv service Fare {
+    fn total(rides: u64) -> u64
+}
+
+priv layer FlatRate(rate: u64): Fare {
+    fn total(rides: u64) -> u64 {
+        rides * rate
+    }
+}
+
+priv service DiscountedFare {
+    fn total(rides: u64) -> u64
+}
+
+priv layer Discount: DiscountedFare needs { Fare } {
+    fn total(rides: u64) -> u64 {
+        Fare.total(rides) / 2
+    }
+}
+
+priv fn quote(rides: u64) -> u64 needs { DiscountedFare } {
+    DiscountedFare.total(rides)
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let rate: u64 = 2
+    let total = provide { Discount, FlatRate(rate) } {
+        quote(3)
+    }
+    std.sys.Stdio.write_out("Discounted fare: $total credits\n")?
+}

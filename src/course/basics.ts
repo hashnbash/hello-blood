@@ -1,0 +1,103 @@
+import type { Chapter } from './model.ts'
+
+export const basics: Chapter = {
+  title: 'Getting started',
+  lessons: [
+    {
+      id: 'hello-blood',
+      title: 'Hello, Blood 🩸',
+      keywords: 'first program main print write_out stdio std.sys.stdio stdout',
+      body: [
+        '`namespace hello` groups the code under one name. The program starts at `main`.',
+        '`let` sets `name` to `Blood`. `write_out` prints the greeting. `$name` inserts the name and `\\n` starts a new line.',
+        '`needs` lists `Stdio` for input and output. If the write fails, `?` returns the error declared in `fails`.',
+      ],
+      challenge: 'Replace `Blood` on line 7 with your name and press **Run**.',
+      hint: 'Keep the quotes. If you enter Ada, `$name` becomes Ada in the greeting.',
+      reference: 'skills/blood/examples/hello.blood',
+      example: { edit: { name: 'Ada' }, initial: 'Hello, Blood 🩸', target: 'Hello, Ada 🩸', acceptAnyChange: true },
+    },
+    {
+      id: 'variables',
+      title: 'Variables',
+      keywords: 'let assignment',
+      body: [
+        '`let` creates a variable. Here, `stock` starts at 12 books.',
+        'The type after the colon says what a variable can hold. `u64` stores whole numbers from 0 to 2⁶⁴ − 1.',
+        '`stock += delivery` adds 3 books and saves the new total in `stock`.',
+      ],
+      challenge: 'Change `delivery` to bring the stock to 20 books.',
+      hint: 'Subtract the 12 books already in stock from 20.',
+      reference: 'skills/blood/references/language.md#values-and-ownership-zero-rc',
+      example: { edit: { delivery: '8' }, initial: '15 books', target: '20 books' },
+    },
+    {
+      id: 'arithmetic',
+      title: 'Arithmetic',
+      keywords: 'operators division remainder modulo trap',
+      body: [
+        'Each box holds 6 books. You have 14 to pack.',
+        'Whole-number division (`/`) gives 2 full boxes. The remainder (`%`) tells you how many books are left: 2.',
+        'Dividing by zero stops the program. Blood calls this a **trap**.',
+      ],
+      challenge: 'Choose `books` and `size` to fill four boxes exactly.',
+      hint: 'Keep the box size at 6 and multiply it by 4.',
+      reference: 'skills/blood/references/language.md#numbers-operators-lengths',
+      example: { edit: { books: '24', size: '6' }, initial: '2 boxes, 2 left', target: '4 boxes, 0 left' },
+    },
+    {
+      id: 'numbers',
+      title: 'Number types and conversions',
+      keywords: 'type integers floats u64 i64 f64',
+      body: [
+        '`sum` is the total of two temperature readings. `i64` allows negative whole numbers. `u64` starts at zero.',
+        'Convert both values to floating-point numbers (`f64`) before dividing to keep the fraction. Here, −5 divided by 2 gives −2.5.',
+      ],
+      challenge: 'Change `sum` to print `Average: -3.5 °C`.',
+      hint: 'Multiply the target average by two.',
+      reference: 'std/num.blood#L1192-L1233',
+      example: { edit: { sum: '-7' }, initial: 'Average: -2.5 °C', target: 'Average: -3.5 °C' },
+    },
+    {
+      id: 'strings',
+      title: 'Strings',
+      keywords: 'str interpolation trim',
+      body: [
+        'Text in double quotes is a string (`str`). `trim()` removes spaces and tabs from both ends.',
+        '`$city` inserts the city name. Use braces for a calculation like `${city.len()}`.',
+        '`len()` counts bytes. Each letter in Oslo takes one byte.',
+      ],
+      challenge: 'Replace Oslo in `input` with another city. How many bytes does it use?',
+      hint: 'Try Tokyo with spaces on both sides. After `trim()`, only the five letters count.',
+      reference: 'skills/blood/references/language.md#text-and-bytes',
+      example: { edit: { input: '  Lisbon ' }, initial: 'Oslo: 4 bytes', target: 'Lisbon: 6 bytes', acceptAnyChange: true },
+    },
+    {
+      id: 'booleans',
+      title: 'True or false',
+      body: [
+        'A rider needs a ticket and a height of at least 120 cm.',
+        '`height >= 120` produces a boolean: `true` or `false`. The `&&` operator requires both checks to be true.',
+        'If the height check fails, `&&` skips the ticket check.',
+      ],
+      challenge: 'Set `ticket` and `height` so the rider can board.',
+      hint: 'The rider needs `ticket` set to `true`. The `>=` comparison includes 120.',
+      reference: 'skills/blood/examples/ints.blood#L14-L28',
+      example: { edit: { height: '120', ticket: 'true' }, initial: 'Allowed: false', target: 'Allowed: true' },
+    },
+    {
+      id: 'functions',
+      title: 'Functions',
+      keywords: 'fn parameters return',
+      body: [
+        '`fn` defines a function. `pub` makes `main` public, while `priv` keeps `area` private.',
+        '`area` takes two inputs, called parameters. The arrow `->` gives the return type.',
+        'Blood returns the last expression, `width * height`. Here, 5 × 4 gives 20.',
+      ],
+      challenge: 'Choose a `width` and `height` that give an area of 36.',
+      hint: 'Try a square. Which number times itself gives 36?',
+      reference: 'skills/blood/references/language.md#a-file-a-namespace-a-definition',
+      example: { edit: { width: '9', height: '4' }, initial: 'Area: 20', target: 'Area: 36' },
+    },
+  ],
+}

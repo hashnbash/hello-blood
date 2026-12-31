@@ -1,0 +1,11 @@
+namespace bookstore
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let stock: u64 = 12
+    let delivery: u64 = 3
+    stock += delivery
+    std.sys.Stdio.write_out("$stock books\n")?
+}

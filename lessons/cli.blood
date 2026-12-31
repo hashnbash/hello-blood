@@ -1,0 +1,13 @@
+namespace report
+
+pub fn main()
+    needs { std.sys.Env, std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let report_region = std.sys.Env.arg(0)
+        ?? std.sys.Env.var("REPORT_REGION")
+        ?? "local"
+    std.sys.Stdio.write_out(
+        "Report region: $report_region\n"
+    )?
+}

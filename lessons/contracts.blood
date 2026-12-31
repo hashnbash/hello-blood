@@ -1,0 +1,18 @@
+namespace canteen
+
+priv fn left_after(stock: u64, sold: u64) -> u64
+    requires sold <= stock
+    ensures { left => left <= stock }
+{
+    stock - sold
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let stock: u64 = 12
+    let sold: u64 = 4
+    let left = left_after(stock, sold)
+    std.sys.Stdio.write_out("$left meals left\n")?
+}

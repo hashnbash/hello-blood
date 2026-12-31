@@ -1,0 +1,25 @@
+namespace test_layers
+
+priv fn print_note(path: str)
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed }
+{
+    let note = std.sys.Fs.read_text(path)?
+    std.sys.Stdio.write_out("Note: $note\n")?
+}
+
+pub fn main()
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed }
+{
+    print_note("note.txt")?
+}
+
+test "prints the note from the file" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("note.txt", "Bring a map")?
+        print_note("note.txt")?
+        let output = std.sys.Stdio.Capture.stdout_text()?
+        assert output == "Note: Bring a map\n"
+    }
+}

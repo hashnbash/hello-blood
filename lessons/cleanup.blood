@@ -1,0 +1,24 @@
+namespace jobs
+
+priv struct Cancelled {}
+
+priv fn job(mut log: Vec<str>, cancel: bool)
+    fails { Cancelled }
+{
+    log.push("open")
+    defer log.push("unlock")
+    defer log.push("close")
+    errdefer log.push("rollback")
+    if cancel { fail Cancelled {} }
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let cancel = false
+    let log: Vec<str> = []
+    job(mut log, cancel) ?? ()
+    let steps = std.text.join(log, ", ")
+    std.sys.Stdio.write_out("$steps\n")?
+}

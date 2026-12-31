@@ -1,0 +1,19 @@
+namespace access
+
+@derive(Eq, Show)
+priv enum Role {
+    Guest
+    Member { id: u64 }
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let id: u64 = 17
+    let expected: u64 = 42
+    let role = Role.Member(id)
+    let allowed = role == Role.Member(expected)
+    let report = "$role, allowed: $allowed"
+    std.sys.Stdio.write_out("$report\n")?
+}

@@ -1,0 +1,5 @@
+Package {
+    name: "batch_cost"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["lesson_total", "run_batch"] }
+}

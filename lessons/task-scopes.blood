@@ -1,0 +1,23 @@
+namespace task_scopes
+
+priv fn kit_parts(kits: u64) -> u64
+    needs { std.tasks.Tasks }
+{
+    let (bolts, nuts) = all { kits * 6, kits * 4 }
+    bolts + nuts
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let kits: u64 = 3
+    let (parts, labels) = provide { std.tasks.PoolTasks } {
+        scope {
+            let counter = fork { kit_parts(kits) }
+            let labels = kits
+            (counter.join_ok(), labels)
+        }
+    }
+    std.sys.Stdio.write_out("$parts parts, $labels labels\n")?
+}

@@ -1,0 +1,43 @@
+{
+  "name": "hello-blood",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "8.23.4"
+    }
+  },
+  "scripts": {
+    "dev": "vite",
+    "compile": "node scripts/compile.ts",
+    "compile:runtime": "node scripts/runtime.ts",
+    "check:runtime": "node --test tests/runtime/*.test.ts",
+    "check": "tsc --noEmit && node --test tests/*.test.ts",
+    "build": "npm run check && vite build",
+    "preview": "wrangler dev --local",
+    "pretest:e2e": "npm run build",
+    "test:e2e": "playwright test",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "fflate": "0.8.4",
+    "lucide-react": "1.98.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "wrangler": "4.177.0"
+  }
+}

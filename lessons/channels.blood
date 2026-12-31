@@ -1,0 +1,17 @@
+namespace channels
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let capacity: u64 = 1
+    let queue = std.sync.Channel.new<u64>(capacity)
+    defer queue.release()
+    let first = queue.try_send(10).is_ok()
+    let second = queue.try_send(20).is_ok()
+    queue.close()
+    let a = queue.try_recv().ok() ?? 0
+    let b = queue.try_recv().ok() ?? 0
+    std.sys.Stdio.write_out("Accepted: $first, $second\n")?
+    std.sys.Stdio.write_out("Read: $a, $b\n")?
+}

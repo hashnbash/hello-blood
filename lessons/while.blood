@@ -1,0 +1,15 @@
+namespace paper
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let goal: u64 = 8
+    let layers: u64 = 1
+    let folds: u64 = 0
+    while layers < goal {
+        layers *= 2
+        folds += 1
+    }
+    std.sys.Stdio.write_out("$folds folds: $layers layers\n")?
+}

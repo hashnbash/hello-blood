@@ -1,0 +1,15 @@
+namespace properties
+
+priv fn pack(books: u64) -> (u64, u64) {
+    (books / 6, books % 6)
+}
+
+test "packing accounts for every book" (
+    seed: u64,
+    mut t: std.Tape,
+) {
+    let books = t.pick(101)
+    let (boxes, loose) = pack(books)
+    assert boxes * 6 + loose == books
+    assert loose < 6
+}

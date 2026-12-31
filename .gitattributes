@@ -1,0 +1,6 @@
+* text=auto
+*.blood text eol=lf
+*.wasm binary
+*.bin binary
+*.patch text eol=lf
+*.woff2 binary

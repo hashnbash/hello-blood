@@ -1,0 +1,20 @@
+namespace battery
+
+priv type Percent = u64 where self <= 100
+
+priv fn missing(level: Percent) -> u64 {
+    let current: u64 = level
+    100 - current
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let reading: u64 = 105
+    let report = match Percent.check(reading) {
+        .Some(level) => "${missing(level)}% to full",
+        .None => "Invalid percentage",
+    }
+    std.sys.Stdio.write_out("$report\n")?
+}

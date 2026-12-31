@@ -1,0 +1,162 @@
+.editor.source-editor {
+  --source-padding: 21px 25px;
+  --source-end-padding: 23px;
+  --source-font-size: var(--code-size);
+  --source-line-height: round(nearest, var(--source-font-size) * var(--code-leading), 1px);
+  --source-gutter-min: 62px;
+  --source-gutter-end: 24px;
+  --source-number-size: calc(var(--source-font-size) * .85);
+  --source-gutter: max(var(--source-gutter-min), 6px + var(--source-gutter-end) + var(--source-number-size) * .65 * var(--source-number-digits));
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+  overflow: clip;
+  padding: 0;
+}
+
+/* Keep the textarea in layout so Firefox retains its undo history across files. */
+.editor.source-editor[hidden] {
+  display: grid;
+  visibility: hidden;
+  flex: 0 0 0px;
+  min-height: 0;
+  max-height: 0;
+}
+
+.editor.source-editor-large {
+  --source-start-padding: var(--source-end-padding);
+  --source-gutter: 0px;
+  height: clamp(290px, 38vh, 440px);
+}
+
+.source-editor:focus-within {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
+}
+
+.source-editor-mirror {
+  overflow: clip;
+  pointer-events: none;
+}
+
+.editor.source-editor .source-editor-measure,
+.source-editor-lines,
+.source-editor textarea {
+  padding-block: var(--source-padding);
+  font: 400 var(--source-font-size)/var(--source-line-height) var(--mono);
+  font-variant-ligatures: none;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.source-editor-lines {
+  width: calc(var(--source-gutter) + var(--source-text-width, 100% - var(--source-gutter)));
+  color: var(--code);
+  translate: 0 var(--source-scroll-y, 0px);
+}
+
+.source-editor-line {
+  display: grid;
+  grid-template-columns: var(--source-gutter) minmax(0, 1fr);
+}
+
+.source-editor-number {
+  padding-inline: 6px var(--source-gutter-end);
+  text-align: right;
+  font-size: var(--source-number-size);
+  color: var(--numbers);
+}
+
+.source-editor-row {
+  overflow-x: clip;
+  padding-inline-end: var(--source-end-padding);
+}
+
+.source-editor-text {
+  display: block;
+  min-height: var(--source-line-height);
+  translate: var(--source-scroll-x, 0px) 0;
+}
+
+.source-editor .source-editor-measure {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: max-content;
+  padding-inline-start: var(--source-start-padding, 0px);
+  visibility: hidden;
+}
+
+/* The mirror and textarea must have identical glyph metrics. */
+.source-editor-mirror .syntax-string { display: inline; }
+.source-editor-mirror .syntax-comment { font-style: normal; }
+.source-editor-mirror mark {
+  color: var(--on-stamp);
+  background: var(--stamp);
+}
+
+.source-editor textarea {
+  position: absolute;
+  inset: 0 0 0 var(--source-gutter);
+  width: calc(100% - var(--source-gutter));
+  height: 100%;
+  resize: none;
+  overflow: auto;
+  outline: none;
+  padding-inline: var(--source-start-padding, 0px) var(--source-end-padding);
+  color: transparent;
+  caret-color: var(--text);
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) var(--panel);
+}
+
+.source-editor:is(.source-editor-large, [data-composing]) textarea { color: var(--code); }
+.source-editor[data-composing] .source-editor-text { visibility: hidden; }
+
+@media (max-width: 820px) {
+  .editor.source-editor {
+    --source-gutter-min: 56px;
+    --source-gutter-end: 19px;
+  }
+}
+
+@media (max-width: 620px) {
+  .editor.source-editor {
+    --source-padding: 15px 18px;
+    --source-end-padding: 15px;
+    --source-gutter-min: 38px;
+    --source-gutter-end: 13px;
+  }
+
+  .source-editor-lines,
+  .source-editor:not(.source-editor-large) textarea {
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+
+  .source-editor-text { translate: none; }
+}
+
+@media (max-width: 820px) and (pointer: coarse) {
+  /* Keep iOS from zooming the page on focus. */
+  .editor.source-editor { --source-font-size: max(16px, var(--code-size)); }
+}
+
+@media (forced-colors: active) {
+  .source-editor:focus-within { outline-color: Highlight; }
+  .source-editor textarea {
+    forced-color-adjust: none;
+    caret-color: CanvasText;
+    scrollbar-color: auto;
+  }
+  .source-editor textarea::selection,
+  .source-editor-mirror mark {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+  .source-editor:is(.source-editor-large, [data-composing]) textarea {
+    forced-color-adjust: auto;
+    color: CanvasText;
+  }
+}

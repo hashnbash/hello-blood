@@ -1,0 +1,20 @@
+namespace mutex
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let delivery: u64 = 5
+    let stock = std.sync.Mutex.new<u64>(10)
+    provide { std.tasks.PoolTasks } {
+        scope {
+            let unload = fork {
+                stock.with { mut count => count += delivery }
+            }
+            stock.with { mut count => count += 3 }
+            unload.join_ok()
+        }
+    }
+    let total = stock.into_inner()
+    std.sys.Stdio.write_out("In stock: $total\n")?
+}

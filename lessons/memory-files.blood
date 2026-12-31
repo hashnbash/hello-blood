@@ -1,0 +1,14 @@
+namespace memory_files
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed }
+{
+    let note = "Bring a map"
+    let saved = provide { std.sys.MemFs } {
+        std.sys.write_text("draft.txt", note)?
+        std.sys.Fs.rename("draft.txt", "note.txt")?
+        std.sys.Fs.read_text("note.txt")?
+    }
+    std.sys.Stdio.write_out("Saved: $saved\n")?
+}

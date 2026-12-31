@@ -1,0 +1,19 @@
+namespace theatre
+
+priv struct SoldOut {}
+
+priv fn reserve(n: u64) -> str fails { SoldOut } {
+    if n > 12 { fail SoldOut {} }
+    "${12 - n} seats left"
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let seats: u64 = 4
+    let message = reserve(seats) catch {
+        SoldOut {} => "Sold out",
+    }
+    std.sys.Stdio.write_out("$message\n")?
+}

@@ -1,0 +1,9 @@
+namespace hello
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let name = "Blood"
+    std.sys.Stdio.write_out("Hello, $name 🩸\n")?
+}

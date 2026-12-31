@@ -1,0 +1,18 @@
+namespace visits
+
+priv struct Counter { count: u64 = 0 }
+
+priv fn Counter.add(mut c: Counter, n: u64) {
+    c.count += n
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let step: u64 = 3
+    let hits = Counter {}
+    hits.add(step)
+    hits.add(step)
+    std.sys.Stdio.write_out("Count: ${hits.count}\n")?
+}

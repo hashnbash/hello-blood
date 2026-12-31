@@ -1,0 +1,10 @@
+namespace tickets
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let age: u64 = 12
+    let fare = if age < 12 { "Child" } else { "Adult" }
+    std.sys.Stdio.write_out("$fare fare\n")?
+}

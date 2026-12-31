@@ -1,0 +1,13 @@
+namespace reading_log
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let first_day: u64 = 18
+    let pages: [u64; 3] = [12, 8, 15]
+    let before = pages[0]
+    pages[0] = first_day
+    let after = pages[0]
+    std.sys.Stdio.write_out("Day 1: $before -> $after pages\n")?
+}

@@ -1,0 +1,15 @@
+namespace stopwatch
+
+priv fn split_time(total: u64) -> (u64, u64) {
+    (total / 60, total % 60)
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let duration: u64 = 125
+    let (minutes, seconds) = split_time(duration)
+    let time = "$minutes min $seconds sec"
+    std.sys.Stdio.write_out("$time\n")?
+}

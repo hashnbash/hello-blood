@@ -1,0 +1,124 @@
+--- a/compiler/link/link.blood
++++ b/compiler/link/link.blood
+@@ -314,5 +314,5 @@
+ /// `DuplicateDef`, and `UnknownDef`), while leaving `rt_args` (aside from the direct-call
+ /// `m.uses_process` mark when `std.rt.arg_at` is omitted) and coverage, proof, ABI, and layout
+ /// checks intact. `UnitFaults.Gap` still ignores `RtMissing` even under `Require`.
+-@derive(Eq, Copy)
++@derive(Eq, Copy, bind.Pack)
+ pub enum RuntimePolicy { Require, OmitImplicit }
+--- a/compiler/query/close.blood
++++ b/compiler/query/close.blood
+@@ -21,6 +21,7 @@
+ pub struct CloseTarget {
+     triple: str
+     runtime: Vec<RuntimeRoot> = []
++    pub runtime_policy: blood.link.RuntimePolicy = .Require
+     options: CloseOptions = CloseOptions {}
+     dev_image: bool = false
+     /// The ordered `@export` roots a library image links (`--cdylib`/`--staticlib`). Empty for
+@@ -3842,5 +3843,6 @@
+ fn stage_link_with_budget<R: blood_core.Reads + FrontReads>(mut ctx: R, product: blood_core.Product, budget: u64) -> Vec<blood_core.Output> from {} fails { blood_core.ReadFault } {
+     let target = close_target(mut ctx)?
++    if target.runtime_policy is .OmitImplicit { target.runtime = [] }
+     if product.subject is .Group(digest) {
+         return stage_link_group(mut ctx, product, digest, move target, budget)?
+     }
+@@ -3882,7 +3884,7 @@
+         let reqs: Vec<(u64, bool)> = [(u, counted.contains(blood.link.unit_id_content(reach.units[u].id))) for u in 0..nu]
+         let fetched = cohort_ensure_dev_rows(mut ctx, reach, mut cached, reqs)?
+         raw_row_bytes = std.u64.saturating_add(raw_row_bytes, fetched)
+-        if roots is .Tests && !prop_checked && reach.units.len() > 0 {
++        if roots is .Tests && target.runtime_policy is .Require && !prop_checked && reach.units.len() > 0 {
+             prop_checked = true
+             let test_key = (0u64, counted.contains(blood.link.unit_id_content(reach.units[0].id)))
+             let rec = cached.get_view(test_key) ?? fail blood_core.ReadFault.Inconsistent
+@@ -4074,6 +4076,7 @@
+ priv fn conduct_close_full_predecoded_with_digests<R: blood_core.Reads + FrontReads>(mut ctx: R, ready: LinkInputs, mut pre: ClosePredecoded, known_digests: Map<blood.Hash, VerifiedUnitDigest>, digest_mode: NominalDigestMode) -> (ClosedBundle, Vec<blood_core.ContentDigest>, Vec<UnitCall>) fails { blood_core.ReadFault } {
+     let roots = ready.request.roots
+     let target = close_target(mut ctx)?
++    if target.runtime_policy is .OmitImplicit { target.runtime = [] }
+     let library = target.library()
+     if ready.prop_runtime.len() != 0 {
+         if !(roots is .Tests) { fail blood_core.ReadFault.Inconsistent }
+@@ -4115,7 +4118,7 @@
+     }
+     // `close_step` names every unit it pushes and no symbol is counted twice, so the finish
+     // never reads a base table: an empty one skips a name copy per unit.
+-    let (program, nominal_key_digests) = finish_closed_program_with_nominal_digests(target.triple, entry, move cone.units, move cone.sigs, PureSymbolTable.empty(), move cone.constants, cone.bindings, known_digests, digest_mode) ?? fail blood_core.ReadFault.Inconsistent
++    let (program, nominal_key_digests) = finish_closed_program_with_nominal_digests(target.triple, entry, move cone.units, move cone.sigs, PureSymbolTable.empty(), move cone.constants, cone.bindings, known_digests, digest_mode, target.runtime_policy) ?? fail blood_core.ReadFault.Inconsistent
+     program.graph_nodes = ready.graph.clone()
+     program.native_roots = ready.native_roots.clone()
+     if roots is .Tests {
+--- a/compiler/query/closed_bundle.blood
++++ b/compiler/query/closed_bundle.blood
+@@ -972,7 +972,7 @@
+     blood.link.rt_missing_for_bits(bound, found)
+ }
+-
++
+-priv fn finish_bind_runtime(units: Vec<FinalUnit>, by_hash: Map<blood.Hash, u64>, runtime: Vec<blood.link.RtBinding>, nominals: Map<blood.link.LayoutId, blood.link.NominalLayout>) -> (Vec<FinalRuntime>, Map<str, blood.link.UnitId>) fails { CloseFinishFault } {
++priv fn finish_bind_runtime(units: Vec<FinalUnit>, by_hash: Map<blood.Hash, u64>, runtime: Vec<blood.link.RtBinding>, nominals: Map<blood.link.LayoutId, blood.link.NominalLayout>, policy: blood.link.RuntimePolicy = .Require) -> (Vec<FinalRuntime>, Map<str, blood.link.UnitId>) fails { CloseFinishFault } {
+     let out: Vec<FinalRuntime> = Vec.with_capacity<FinalRuntime>(runtime.len()); let bound = Set.new<str>(); let by_name = Map.new<str, blood.link.UnitId>()
+     for r in runtime {
+         let idx = by_hash.get_cloned(r.id) ?? fail CloseFinishFault.MissingRuntimeUnit { name: r.name.clone() }
+@@ -981,7 +981,9 @@
+         by_name.insert(name.clone(), uid)
+         out.push(FinalRuntime { name, id: uid, unit_index: idx })
+     }
+-    let missing = finish_unmet_runtime(units.view_of(), .None, bound, nominals)?
++    let missing = finish_unmet_runtime(units.view_of(), .None, bound, nominals)?.filter {
++        name => policy is .Require || blood.link.rt_is_task_box_helper(name)
++    }
+     if missing.len() != 0 { fail CloseFinishFault.MissingRuntime { missing } }
+     (out, by_name)
+ }
+@@ -1026,7 +1028,7 @@
+ /// [[finish_closed_program_with_digests]], also returning per-unit `close_nominal_keys_digest`
+ /// values indexed by `program.units` when `digest_mode` is `.Compute` (computed before clearing
+ /// each unit's `LinkUnit.nominals`).
+-priv fn finish_closed_program_with_nominal_digests(target: str, entry_seed: CloseEntrySeed, move units: Vec<blood.link.LinkUnit>, move all: blood.Sigs, syms: PureSymbolTable, move consts: Vec<blood.Baked>, rt_seeds: Vec<blood.link.RtBinding>, known_digests: Map<blood.Hash, VerifiedUnitDigest>, digest_mode: NominalDigestMode) -> (ClosedBundle, Vec<blood_core.ContentDigest>) fails { CloseFinishFault } {
++priv fn finish_closed_program_with_nominal_digests(target: str, entry_seed: CloseEntrySeed, move units: Vec<blood.link.LinkUnit>, move all: blood.Sigs, syms: PureSymbolTable, move consts: Vec<blood.Baked>, rt_seeds: Vec<blood.link.RtBinding>, known_digests: Map<blood.Hash, VerifiedUnitDigest>, digest_mode: NominalDigestMode, runtime_policy: blood.link.RuntimePolicy = .Require) -> (ClosedBundle, Vec<blood_core.ContentDigest>) fails { CloseFinishFault } {
+     if compiler.target_from_triple(target) is Option.None { fail CloseFinishFault.InvalidTarget { target: target.clone() } }
+     let seed = match entry_seed {
+         CloseEntrySeed.Main { lineage, hash, name } => CloseEntrySeed.Main { lineage, hash, name: name.clone() }
+@@ -1167,7 +1169,7 @@
+             fail CloseFinishFault.Unsupported { item: finish_item(cu.unit.symbol, cu.content), gap }
+         }
+     }
+-    let (runtime, rt_by_name) = finish_bind_runtime(final_units, unit_by_hash, rt, nominals)?
++    let (runtime, rt_by_name) = finish_bind_runtime(final_units, unit_by_hash, rt, nominals, runtime_policy)?
+     let entry: BundleEntry = match seed {
+         CloseEntrySeed.Main { lineage, hash, name } => { let eid = if out_ids.len() > 0 { out_ids[0] } else { hash }; BundleEntry.Main { lineage, name: name.clone(), entry_unit: unit_by_hash.get_cloned(eid) ?? fail CloseFinishFault.MissingEntry { hash: eid } } }
+         CloseEntrySeed.Tests { lineages, names, .. } => {
+--- a/compiler/runner/sim.blood
++++ b/compiler/runner/sim.blood
+@@ -93,7 +93,7 @@
+ /// `Some(tape)` ONLY when `has_tape` is true (identically for both `Fresh` and `Witness`, so
+ /// independent guest `std.tape.fresh(s)` tapes are never hijacked in either mode); when `!has_tape`,
+ /// a `Witness` must match the case words exactly (`std.tape.check_exact`) with no unread tail.
+-priv fn sim_case_words_of(seed: u64, widths: [u64], draws: SimDraws, has_tape: bool) -> std.Result<(Vec<u64>, Option<std.Tape>), str> {
++pub fn sim_case_words_of(seed: u64, widths: [u64], draws: SimDraws, has_tape: bool) -> std.Result<(Vec<u64>, Option<std.Tape>), str> {
+     let t = match draws {
+         SimDraws.Fresh => std.tape.fresh(seed),
+         SimDraws.FreshBiased => std.tape.fresh_biased(seed),
+--- a/compiler/runner/test_exec.blood
++++ b/compiler/runner/test_exec.blood
+@@ -1793,7 +1793,7 @@
+ /// unverified proof refuses the whole link, and runtime tables only a native binary reads are not
+ /// required; any other link refusal is a `Gap` naming it.
+ /// hand: copy the units until the link reads `FinalUnit`s in place
+-pub fn vm_test_module(prog: blood.query.ClosedBundle) -> VmTestModule fails { blood.eval.Gap } {
++pub fn vm_test_module(prog: blood.query.ClosedBundle, runtime: blood.link.RuntimePolicy = .Require) -> VmTestModule fails { blood.eval.Gap } {
+     let units: Vec<blood.link.LinkUnit> = [cu.unit.clone() for cu in prog.units]
+     let consts: Vec<blood.Baked> = [c.baked.clone() for c in prog.consts]
+     let rt: Vec<blood.link.RtBinding> = Vec.with_capacity(prog.runtime.len())
+@@ -1805,7 +1805,7 @@
+     if dispatch >= prog.units.len() { fail blood.eval.Gap { what: "test dispatch unit index out of bounds" } }
+     let entry = prog.units[dispatch].unit.id
+     let linked = try {
+-        blood.link.link_bir_named(units, prog.sigs, consts, [], rt, prog.target, compiler.EntryAbi.Report, Option<blood.Hash>.Some { value: entry }, blood.link.LinearPolicy.AllowWithProof, blood.link.UnitFaults.Gap, .Require, prog.nominal_keys)?
++        blood.link.link_bir_named(units, prog.sigs, consts, [], rt, prog.target, compiler.EntryAbi.Report, Option<blood.Hash>.Some { value: entry }, blood.link.LinearPolicy.AllowWithProof, blood.link.UnitFaults.Gap, runtime, prog.nominal_keys)?
+     } catch {
+         blood.Unsupported { .. } => fail blood.eval.Gap { what: "test module link refused" }
+         std.Malformed { at } => fail blood.eval.Gap { what: "malformed test unit at $at" }

@@ -1,0 +1,36 @@
+namespace timeouts
+
+priv fn quote_before_deadline(delay_ms: i64) -> Option<u64>
+    needs { std.tasks.Tasks }
+    fails { std.tasks.Cancelled }
+{
+    try {
+        let price = with_timeout(std.time.millis(3)) {
+            std.tasks.sleep(std.time.millis(delay_ms))?
+            7u64
+        }
+        .Some(price)
+    } catch {
+        std.tasks.Timeout {} => .None
+        _ => ?
+    }
+}
+
+test "a deadline limits the wait for a quote" (seed: u64) {
+    std.tasks.fiber_seed(seed)
+    provide { std.tasks.Tasks.Deterministic } {
+        let delay_ms: i64 = 5
+        let start = std.tasks.fiber_now()
+        assert quote_before_deadline(delay_ms)? is .None
+        assert std.tasks.fiber_now() - start == 3_000_000
+    }
+}
+
+test "a quick quote arrives before the deadline" (seed: u64) {
+    std.tasks.fiber_seed(seed)
+    provide { std.tasks.Tasks.Deterministic } {
+        let start = std.tasks.fiber_now()
+        assert quote_before_deadline(2)? is .Some(7)
+        assert std.tasks.fiber_now() - start == 2_000_000
+    }
+}

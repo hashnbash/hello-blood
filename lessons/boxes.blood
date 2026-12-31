@@ -1,0 +1,26 @@
+namespace route
+
+priv struct Stop {
+    minutes: u64
+    next: Option<Box<Stop>> = .None
+}
+
+priv fn duration(stop: Stop) -> u64 {
+    let remaining = match stop.next {
+        .Some(next) => duration(next.view()),
+        .None => 0,
+    }
+    stop.minutes + remaining
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let first: u64 = 4
+    let last = Stop { minutes: 6 }
+    let next = Option.Some(Box.new(move last))
+    let start = Stop { minutes: first, next }
+    let total = duration(start)
+    std.sys.Stdio.write_out("Route: $total minutes\n")?
+}

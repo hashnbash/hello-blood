@@ -1,0 +1,32 @@
+namespace editor
+
+priv enum State { Editing, Saving, Saved }
+priv enum Msg { Submit, Finished, Cancel }
+
+priv fn update(state: State, msg: Msg) -> State {
+    match (state, msg) {
+        (.Editing, .Submit) => .Saving,
+        (.Saving, .Finished) => .Saved,
+        (.Saving, .Cancel) => .Editing,
+        _ => state,
+    }
+}
+
+priv fn caption(state: State) -> str {
+    match state {
+        .Editing => "Editing",
+        .Saving => "Saving...",
+        .Saved => "Saved",
+    }
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let cancel: bool = false
+    let state = update(.Editing, .Submit)
+    if cancel { state = update(state, .Cancel) }
+    state = update(state, .Finished)
+    std.sys.Stdio.write_out("${caption(state)}\n")?
+}

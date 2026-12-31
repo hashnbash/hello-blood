@@ -1,0 +1,18 @@
+namespace preferences
+
+priv fn theme(fallback: str) -> str
+    needs { std.sys.Env }
+{
+    std.sys.Env.var("THEME") ?? fallback.clone()
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let fallback = "light"
+    let selected = provide { std.sys.Env.Empty } {
+        theme(fallback)
+    }
+    std.sys.Stdio.write_out("Theme: $selected\n")?
+}

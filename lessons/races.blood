@@ -1,0 +1,19 @@
+namespace races
+
+priv fn quote(ms: i64, price: u64) -> u64
+    needs { std.tasks.Tasks }
+    fails { std.tasks.Cancelled }
+{
+    std.tasks.sleep(std.time.millis(ms))?
+    price
+}
+
+test "the first quote wins" (seed: u64) {
+    std.tasks.fiber_seed(seed)
+    provide { std.tasks.Tasks.Deterministic } {
+        let start = std.tasks.fiber_now()
+        let price = race { quote(5, 9)?, quote(2, 7)? }
+        assert price == 7
+        assert std.tasks.fiber_now() - start == 2_000_000
+    }
+}

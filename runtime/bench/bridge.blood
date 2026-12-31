@@ -1,0 +1,21 @@
+// Appended to the lesson so it can call the private total_cost.
+@export("lesson_total")
+pub fn lesson_total(n: u32) -> u64 {
+    total_cost(n.to_u64())
+}
+
+@export("run_batch")
+pub fn run_batch(iterations: u32, seed: u32) -> u64 {
+    let bencher = std.perf.Bencher.with_config("total", std.perf.BenchConfig {
+        warmup_batches: 0
+        samples: 1
+        fixed_batch_iters: .Some(iterations.to_u64())
+    })
+    let total = seed.to_u64()
+    while bencher.step() {
+        // A Wasm optimizer can see through black_box; the next input needs this result.
+        let n = 4096 + (total & 255)
+        total = total_cost(n)
+    }
+    total
+}

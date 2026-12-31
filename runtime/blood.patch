@@ -1,0 +1,169 @@
+--- a/compiler/eval/bytecode.blood
++++ b/compiler/eval/bytecode.blood
+@@ -117,4 +117,5 @@
+     priv tape_pick: Option<u32> = .None,
+     priv cstr_ops: VmCStrOps = VmCStrOps {},
++    priv lesson_write: Option<u32> = .None,
+     priv diag_write: Option<u32> = .None,
+     priv vec_caps: Vec<u32> = [],
+--- a/compiler/eval/interp.blood
++++ b/compiler/eval/interp.blood
+@@ -2602,4 +2602,11 @@
+ }
+-
++
++/// Only the course entry point enables the simulated streams. The caller can
++/// still read the output when evaluation stops at a trap.
++pub fn eval_lesson(m: compiler.BirModule, entry: u32, mut h: Heap, move how: EvalRun, mut cap: TraceCapture) -> EvalAnswer fails { Trap, Gap } {
++    cap.lesson.enabled = true
++    eval_run_traced_seeded(m, eval_callees(m), entry, [], mut h, move how, mut cap, FIBER_SEED)?
++}
++
+ priv fn eval_run_indexed(m: compiler.BirModule, index: Vec<Option<u32>>, entry: u32, args: Vec<Val>, mut h: Heap, move how: EvalRun) -> EvalAnswer fails { Trap, Gap } {
+     let cap = TraceCapture {}
+@@ -3240,4 +3247,8 @@
+                                         eval_put(mut f, dst_i, move Val.Unit)
+                                         true
++                                    } else if fib.lesson_write is .Some(out) && out == func {
++                                        vm_lesson_write(vals, h, clk, mut cap)?
++                                        eval_put(mut f, dst_i, move Val.Unit)
++                                        true
+                                     } else if fib.diag_write is .Some(dw) && dw == func {
+                                         vm_diag_write(vals, mut h, clk, mut fib, mut cap)?
+--- a/compiler/eval/trace.blood
++++ b/compiler/eval/trace.blood
+@@ -43,4 +43,11 @@
+ /// 16th replaced by an omission marker when more non-`Unit` locals follow.
+ pub struct TraceFrame { pub func: u32, pub origin: u32, pub slots: Vec<TraceSlot> = [] }
++/// Output belongs to an evaluation and is dropped with it.
++pub struct LessonStreams {
++    priv enabled: bool = false,
++    pub stdout: Vec<u8> = [],
++    pub stderr: Vec<u8> = [],
++}
++
+ /// What a run keeps past its unwind: the ring when `ring.on` is true, and up to `MAX_FAIL_FRAMES`
+ /// frame snapshots innermost first when `ring.on` is true or on a trap accepted by
+@@ -64,3 +71,4 @@
+     pub tape: Option<std.Tape> = .None,
+     pub stderr: str = "",
++    pub lesson: LessonStreams = LessonStreams {},
+ }
+--- a/compiler/eval/vm_fibers/cstr.blood
++++ b/compiler/eval/vm_fibers/cstr.blood
+@@ -112,4 +112,42 @@
+ }
+-
++
++priv fn lesson_write_abi(f: compiler.BirFunction, types: Vec<compiler.BirTypeNode>) -> bool {
++    if f.fails is .Some || f.budget is .Some || compiler.checks_requires(f)
++        || f.wired.len() != 0 || f.needs.len() != 0 || f.params.len() != 2
++    {
++        return false
++    }
++    let ret = f.return_type.to_u64()
++    let fd = f.params[0].ty.to_u64()
++    let arg = f.params[1].ty.to_u64()
++    if ret >= types.len() || !(types[ret] is .Unit) || fd >= types.len() || arg >= types.len()
++        || !(f.params[0].convention is .Read) || !(types[fd] is .Scalar(.U64))
++        || !(f.params[1].convention is .Read)
++    {
++        return false
++    }
++    let .Slice(elem) = types[arg] else { return false }
++    elem.to_u64() < types.len() && types[elem.to_u64()] is .Scalar(.U8)
++}
++
++priv const MAX_LESSON_OUTPUT: u64 = 65_536
++
++priv fn vm_lesson_write(vals: Vec<Val>, h: Heap, clk: EvalClock, mut cap: TraceCapture) fails { Gap } {
++    if !cap.lesson.enabled || !eval_in_program(clk) || vals.len() != 2 {
++        fail Gap { what: "Lesson output is unavailable." }
++    }
++    let fd = eval_bits(vals[0])?
++    let count = seq_live_len(h, vals[1])?
++    if count > MAX_LESSON_OUTPUT - cap.lesson.stdout.len() - cap.lesson.stderr.len() {
++        fail Gap { what: "Program output exceeds 64 KiB." }
++    }
++    let bytes = heap_read_bytes(h, vals[1], 0u64, count)?
++    match fd {
++        1 => cap.lesson.stdout.push_bytes(bytes.view_of()),
++        2 => cap.lesson.stderr.push_bytes(bytes.view_of()),
++        _ => fail Gap { what: "Unknown output stream." },
++    }
++}
++
+ /// Whether the VM handles this runtime call in place of its native body.
+ @inline
+@@ -123,4 +161,5 @@
+         || (fib.cstr_ops.str_with_capacity is .Some(w) && w == func)
+         || (fib.cstr_ops.str_reserve is .Some(r) && r == func)
++        || (fib.lesson_write is .Some(out) && out == func)
+         || (fib.diag_write is .Some(d) && d == func)
+         || u32_sorted_contains(fib.vec_caps, func)
+--- a/compiler/eval/vm_fibers.blood
++++ b/compiler/eval/vm_fibers.blood
+@@ -51,4 +51,5 @@
+     mark: Option<u32> = Option<u32>.None,
+     cstr_ops: VmCStrOps = VmCStrOps {},
++    priv lesson_write: Option<u32> = .None,
+     priv diag_write: Option<u32> = .None,
+     priv diag_truncated: bool = false,
+@@ -82,3 +83,4 @@
+     StrReserve
+     DiagWrite
++    LessonWrite
+ }
+@@ -105,5 +107,5 @@
+ /// paired with their hook identity in one `const` table, so const-eval walks and links
+ /// `symbol_hash` once and dispatch plus `bytecode.blood`'s `BC_LEAF_BIT` check share one source.
+-priv const BC_SPECIAL_SYMS: [VmHookRow; 23] = [
++priv const BC_SPECIAL_SYMS: [VmHookRow; 24] = [
+     fiber_hook_row(.Spawn),
+     fiber_hook_row(.Join),
+@@ -129,3 +131,4 @@
+     vm_hook_row(.StrReserve, STR_RESERVE_NAME),
+     vm_hook_row(.DiagWrite, DIAG_WRITE_NAME),
++    vm_hook_row(.LessonWrite, "std.rt.lesson_write"),
+ ]
+@@ -187,4 +190,9 @@
+                         if vm_string_allocator(sym, m.functions[i].function, m.types) {
+                             fib.cstr_ops.str_reserve = .Some(func)
++                        }
++                    }
++                    .LessonWrite => {
++                        if lesson_write_abi(m.functions[i].function, m.types) {
++                            fib.lesson_write = .Some(func)
+                         }
+                     }
+@@ -218,4 +226,5 @@
+     bc.cstr_ops = scanned.cstr_ops
+     bc.diag_write = scanned.diag_write
++    bc.lesson_write = scanned.lesson_write
+     bc.vec_caps = scanned.vec_caps
+     bc.fibers_ready = true
+@@ -232,4 +241,5 @@
+         cstr_ops: bc.cstr_ops,
+         diag_write: bc.diag_write,
++        lesson_write: bc.lesson_write,
+         vec_caps: if bc.vec_caps.len() == 0 { [] } else { bc.vec_caps.clone() },
+     }
+--- a/std/os.blood
++++ b/std/os.blood
+@@ -343,4 +343,6 @@
+             if std.os.target() is .Windows {
+                 win_fd_close(raw)?
++            } else if std.os.target() is .Wasm {
++                fail std.os.Errno { code: std.os.ENOSYS }
+             } else {
+                 provide { std.os.FdAtSys } { std.os.FdAtSys.close(raw)? };
+--- a/std/sys/fs/os.blood
++++ b/std/sys/fs/os.blood
+@@ -126,4 +126,7 @@
+ /// `FILE_ATTRIBUTE_READONLY` on Windows regular files, no-op on directories), retrying `EINTR`.
+ pub fn std.os.fchmod(raw_fd: i32, mode: u32) needs { std.os.Libc } fails { std.os.Errno } {
++    if std.os.target() is .Wasm {
++        fail std.os.Errno { code: std.os.ENOSYS }
++    }
+     if std.os.target() is .Windows {
+         std.rt.win_fchmod(raw_fd, mode)?;

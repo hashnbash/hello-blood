@@ -1,0 +1,12 @@
+namespace packing
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let books: u64 = 14
+    let size: u64 = 6
+    let boxes = books / size
+    let left = books % size
+    std.sys.Stdio.write_out("$boxes boxes, $left left\n")?
+}

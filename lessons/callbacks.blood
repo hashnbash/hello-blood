@@ -1,0 +1,15 @@
+namespace callbacks
+
+priv fn twice(start: u64, step: u64 -> u64) -> u64 {
+    let first = step(start)
+    step(first)
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let bonus: u64 = 3
+    let score = twice(4) { points => points + bonus }
+    std.sys.Stdio.write_out("Score: $score\n")?
+}

@@ -1,0 +1,24 @@
+namespace courier
+
+priv enum Delivery { Waiting, Moving(u64) }
+
+priv fn describe(state: Delivery) -> str {
+    match state {
+        .Waiting => "Waiting",
+        .Moving(m) => "Arrives in $m min",
+    }
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let sent = false
+    let minutes: u64 = 25
+    let state: Delivery = if sent {
+        .Moving(minutes)
+    } else {
+        .Waiting
+    }
+    std.sys.Stdio.write_out("${describe(state)}\n")?
+}

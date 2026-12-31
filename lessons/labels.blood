@@ -1,0 +1,21 @@
+namespace catalog
+
+priv struct Page {
+    priv offset: u64 = 0
+    priv limit: u64 = 10
+}
+
+priv fn list(title: str, page: Page) -> str {
+    let first = page.offset + 1
+    let last = page.offset + page.limit
+    "$title $first–$last"
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let skip: u64 = 5
+    let heading = list("Books", offset: skip)
+    std.sys.Stdio.write_out("$heading\n")?
+}

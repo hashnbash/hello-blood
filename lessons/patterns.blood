@@ -1,0 +1,25 @@
+namespace shop
+
+priv enum Order { Sale(u64), Refund(u64) }
+
+priv fn shipping(order: Order) -> str {
+    match order {
+        .Sale(price) if price >= 50 => "Free shipping",
+        .Sale(_) => "Standard shipping",
+        .Refund(_) => "Return label",
+    }
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let amount: u64 = 35
+    let refund = false
+    let order: Order = if refund {
+        .Refund(amount)
+    } else {
+        .Sale(amount)
+    }
+    std.sys.Stdio.write_out("${shipping(order)}\n")?
+}

@@ -1,0 +1,15 @@
+namespace parallel_map
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let price: u64 = 3
+    let quantities: Vec<u64> = [4, 1, 2]
+    let costs = provide { std.tasks.PoolTasks } {
+        std.tasks.par_map(quantities) { count => count * price }
+    }
+    std.sys.Stdio.write_out(
+        "Costs: ${costs[0]}, ${costs[1]}, ${costs[2]}\n"
+    )?
+}

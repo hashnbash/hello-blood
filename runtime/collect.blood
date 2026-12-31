@@ -1,0 +1,61 @@
+namespace blood.drive
+
+/// A native build helper. Emit the compiler's dependency graph and source byte
+/// ranges so the build can retain complete declarations, including impl blocks.
+priv fn course_dependencies(move units: Vec<blood.ingest.SourceUnit>) -> str
+needs { std.sys.Fs, std.sys.Process }
+fails { CourseError } {
+    let CourseSession { session, products, catalog, registry, sites } = inspect_course(move units, .Cli)?
+    defer session.close()
+    let link = session.selected_link(products[0]) ?? fail CourseError { message: "Missing course link." }
+    let linked = Set.new<blood_core.DefName>()
+    for unit in link.units { let _ = linked.insert(unit.name.clone()) }
+    let used = Set.new<blood_core.DefId>()
+    for answer in session.result.answers {
+        if answer.product.subject is .Member(id) { let _ = used.insert(id) }
+    }
+    let lexical = Map.new<blood_core.DefName, str>()
+    for def in registry { lexical.insert(def.name.clone(), def.lexical.clone()) }
+    let text = ""
+    for row in catalog {
+        let name = row.name
+        if name.pkg != "std" { continue }
+        let .Some(member) = session.member_at(row.id) ?? .None else { continue }
+        let mark = linked.contains(name) || used.contains(row.id)
+        let line = "${row.id.lo}\t$mark\t${name.ns}.${name.label}\t"
+        if sites.context(name) is .Some(ctx) && ctx.anchor is .Some(anchor) {
+            let start = anchor.file_byte_lo
+            let width = ctx.item_text.len() - ctx.smap.prefix_bytes.to_u64()
+            line.push("${ctx.path}\t$start\t$width\t${ctx.smap.docs_len}\t")
+        } else { line.push("\t\t\t\t") }
+        for t in member.targets {
+            if t is .Follow { lineage } && lineage.hi == blood.query.LIBRARY_WRITER {
+                line.push("${blood.query.as_id(lineage).lo} ")
+            }
+        }
+        let ns = lexical.get_cloned(name) ?? ""
+        text.push("$line\t$ns\n")
+    }
+    text
+}
+
+priv fn collect_inputs() -> u8 needs { std.sys.Stdio } {
+    try {
+        let bytes = std.sys.Stdio.read_all_bytes(32_000_000u64)?
+        let size = std.bytes.load_u32_le(bytes.view_of(), 0u64).to_u64() + 4u64
+        let units = course_library(bytes.view_of()[4u64..size])?
+        units.push(course_file("src/main.blood", std.bytes.to_str(bytes.view_of()[size..])?))
+        let answer = provide { std.sim.SimDisk } {
+            provide { std.sys.SimFs, std.sys.Process.Test } { course_dependencies(move units)? }
+        }
+        std.sys.Stdio.write_out(answer)?
+        0u8
+    } catch {
+        CourseError { message } => { std.sys.Stdio.eprintln(message); 1u8 }
+        _ => { std.sys.Stdio.eprintln("Could not read the library sources."); 2u8 }
+    }
+}
+
+pub fn collect_course() -> u8 {
+    provide { std.sys.SystemStdio } { collect_inputs() }
+}

@@ -1,0 +1,95 @@
+namespace blood.drive
+
+/// Select only user tests. The registry classifies declarations; the compiler
+/// catalog supplies their IDs after ingestion.
+priv fn course_test_products(registry: Vec<V2Decl>, catalog: Vec<blood_core.DefEntry>) -> Vec<blood_core.Product>
+fails { CourseError } {
+    let names = Set.new<blood_core.DefName>()
+    for def in registry {
+        if def.is_test && def.name.pkg == "example" { let _ = names.insert(def.name.clone()) }
+    }
+    let products = [blood.query.member_product(row.id, .Test) for row in catalog if names.contains(row.name)]
+    if products.len() == 0 { fail CourseError { message: "Declare at least one test." } }
+    if products.len() > 16 { fail CourseError { message: "Run up to 16 tests at a time in the browser." } }
+    move products
+}
+
+priv fn course_tests(move units: Vec<blood.ingest.SourceUnit>) -> str
+needs { std.sys.Fs, std.sys.Process }
+fails { CourseError, blood.eval.Gap } {
+    let CourseSession { session, products, .. } = inspect_course(move units, .Tests)?
+    defer session.close()
+    let report = ""
+    let passed = true
+    for product in products {
+        let bundle = session.closed(product) ?? fail CourseError { message: "Could not prepare the checked tests." }
+        if !run_course_tests(bundle, mut report)? { passed = false }
+    }
+    if !passed { fail CourseError { message: report.trim() } }
+    report
+}
+
+/// Use the same test plans, recorded draws and deterministic scheduler as the
+/// CLI. Each case starts with a fresh VM budget and no host services.
+priv fn run_course_tests(bundle: blood.query.ClosedBundle, mut report: str) -> bool
+fails { blood.eval.Gap, CourseError } {
+    let .Tests { cases, .. } = bundle.entry else { fail CourseError { message: "Missing test dispatch." } }
+    let linked = blood.runner.vm_test_module(bundle, .OmitImplicit)?
+    let ix = blood.eval.test_index_gapped(linked.module, linked.gaps)
+    let target = blood.eval.interp_guest_os(bundle.target)
+    let budget = blood.eval.Budget { max_steps: 200_000, max_allocs: 8192, max_bytes: 4_194_304 }
+    let passed = true
+    for index in 0..cases.len() {
+        let test_case = cases[index]
+        let plan = bundle.test_case_plans.find { row => row.test_def == test_case.lin }
+        let .Some(row) = plan else { fail CourseError { message: "Missing test plan." } }
+        let (count, seeded, widths): (u64, bool, Vec<u64>) = match row.plan.kind {
+            .Single => (1, false, []),
+            .SeedRing { ring, widths } => (std.num.min(ring, 8u64), true, widths.clone()),
+        }
+        let all_seeds_passed = true
+        for seed in 0..count {
+            let (words, tape) = if seeded {
+                match blood.runner.sim_case_words_of(seed, widths.view_of(), .Fresh, row.plan.has_tape) {
+                    .Ok(args) => move args,
+                    .Err(message) => fail CourseError { message },
+                }
+            } else {
+                (Vec.new<u64>(), Option<std.Tape>.None)
+            }
+            let cap = blood.eval.TraceCapture { tape }
+            let execution = blood.eval.eval_test_case_sim_timed(linked.module, mut ix, index, words, seed, budget, target, mut cap, 0)
+            let seed_label = if seeded { " (seed $seed)" } else { "" }
+            let replay = ""
+            let message = match execution {
+                .Finished(.Pass) => continue,
+                .Finished(.Skipped { reason, .. }) => {
+                    report.push("skip ${test_case.name}${seed_label}: $reason\n")
+                    all_seeds_passed = false
+                    break
+                }
+                .Finished(.Fail { kind, detail, .. }) => {
+                    let why = compiler.trap_name(kind)
+                    if cap.tape is .Some(used) && used.at <= 128 && used.bad is .None {
+                        let token = std.tape.replay_token(test_case.name, seed, used.used_draws())
+                        replay = "Replay locally: blood test --engine vm --replay ${std.os.shell_quote(token)}\n"
+                    }
+                    if detail == "" { why } else { "$why: $detail" }
+                }
+                .Finished(.Errored { tag, .. }) => "returned error variant ${tag.to_u64()}",
+                .Finished(.Gap { what }) => what,
+                .Timeout => "timed out",
+            }
+            report.push("fail ${test_case.name}${seed_label}: $message\n")
+            report.push(replay)
+            all_seeds_passed = false
+            passed = false
+            break
+        }
+        if all_seeds_passed {
+            let suffix = if seeded { " ($count seeds)" } else { "" }
+            report.push("pass ${test_case.name}$suffix\n")
+        }
+    }
+    passed
+}

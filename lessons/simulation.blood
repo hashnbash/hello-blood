@@ -1,0 +1,26 @@
+namespace simulation
+
+priv fn delivery_attempt() -> u64
+    needs { std.sys.Random }
+    fails { std.os.Errno }
+{
+    for attempt in 1..=2u64 {
+        let roll = std.sys.Random.bytes(1)?
+        if roll[0] != 0 { return attempt }
+    }
+    0
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, std.os.Errno }
+{
+    let first_draw: u8 = 0
+    let attempt = provide {
+        std.sim.SimTapeStore, std.sim.SimRandom
+    } {
+        std.sim.TapeCtrl.load([first_draw.to_u64(), 1])
+        delivery_attempt()?
+    }
+    std.sys.Stdio.write_out("Delivered on attempt: $attempt\n")?
+}

@@ -1,0 +1,18 @@
+namespace library
+
+priv struct Book {
+    title: str
+    pages: u64 = 0
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let title = "Atlas"
+    let pages: u64 = 96
+    let draft = Book { title }
+    let book = Book { pages, ..draft }
+    let label = "${book.title}: ${book.pages} pages"
+    std.sys.Stdio.write_out("$label\n")?
+}

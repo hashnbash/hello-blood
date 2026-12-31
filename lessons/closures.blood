@@ -1,0 +1,13 @@
+namespace exams
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let limit: u64 = 5
+    let scores: Vec<u64> = [3, 6, 8, 10]
+    let passed = scores.filter { n => n >= limit }
+    let labels = passed.map { n => "$n" }
+    let list = std.text.join(labels, ", ")
+    std.sys.Stdio.write_out("$list\n")?
+}

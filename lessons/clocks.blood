@@ -1,0 +1,15 @@
+namespace clocks
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let delay: i64 = 3
+    let elapsed = provide { std.sys.Clock.Test } {
+        let start = std.sys.Clock.now()
+        let duration = std.time.millis(delay)
+        std.sys.Clock.Test.advance(duration)
+        std.sys.Clock.now() - start
+    }
+    std.sys.Stdio.write_out("Elapsed: $elapsed ns\n")?
+}

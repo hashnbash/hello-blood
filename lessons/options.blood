@@ -1,0 +1,25 @@
+namespace bookings
+
+priv fn seat(name: str) -> Option<u64> {
+    let guests: [str; 3] = ["Kim", "Lee", "Bo"]
+    for i in 0..guests.len() {
+        if guests[i] == name { return .Some(i) }
+    }
+    .None
+}
+
+priv fn ticket(name: str) -> str {
+    if seat(name) is .Some(n) {
+        "Seat $n"
+    } else {
+        "No booking"
+    }
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let guest = "Alex"
+    std.sys.Stdio.write_out("${ticket(guest)}\n")?
+}

@@ -1,0 +1,14 @@
+namespace labels
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let width: u64 = 3
+    let label = "ORANGE"
+    let end = std.num.min(width, label.len())
+    let prefix: view str = label[..end]
+    std.sys.Stdio.write_out("$prefix\n")?
+    label.push(" juice")
+    std.sys.Stdio.write_out("$label\n")?
+}

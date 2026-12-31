@@ -1,0 +1,25 @@
+namespace standard_streams
+
+priv fn read_name() -> str
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed }
+{
+    let bytes = std.sys.Stdio.read_all_bytes(512)?
+    bytes.to_str()?.trim()
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed }
+{
+    let input = "  Ada  "
+    let name = provide { std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text(input)
+        read_name()?
+    }
+    if name.is_empty() {
+        std.sys.Stdio.eprintln("Missing name")
+        name = "guest"
+    }
+    std.sys.Stdio.write_out("Hello, $name 🩸\n")?
+}

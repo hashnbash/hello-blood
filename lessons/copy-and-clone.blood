@@ -1,0 +1,21 @@
+namespace editions
+
+@derive(Copy)
+priv struct Page { number: u64 }
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let number: u64 = 4
+    let page = Page { number }
+    let next = page
+    next.number += 1
+
+    let title = "Trail"
+    let caption = title.clone()
+    caption.push(" map")
+
+    std.sys.Stdio.write_out("${page.number}: $title\n")?
+    std.sys.Stdio.write_out("${next.number}: $caption\n")?
+}

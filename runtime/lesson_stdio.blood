@@ -1,0 +1,19 @@
+namespace std.sys
+
+/// The VM copies each write to a bounded stream owned by this evaluation.
+@inline(never)
+pub fn std.rt.lesson_write(_fd: u64, _bytes: [u8]) {
+    assert false
+}
+
+pub layer Stdio.Lesson: Stdio {
+    fn read_in(mut _into: std.bytes.Bytes) -> u64 fails { IoError } { 0u64 }
+    fn read_in_max(mut _into: std.bytes.Bytes, _limit: u64) -> u64 fails { IoError } { 0u64 }
+    fn write_out(bytes: [u8]) fails { IoError } { std.rt.lesson_write(1, bytes) }
+    fn write_err_bytes(bytes: [u8]) fails { IoError } { std.rt.lesson_write(2, bytes) }
+    fn eprintln(text: str) {
+        std.rt.lesson_write(2, text)
+        std.rt.lesson_write(2, "\n")
+    }
+    fn is_tty(_fd: i32) -> bool { false }
+}

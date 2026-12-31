@@ -1,0 +1,199 @@
+namespace blood.drive
+
+/// Resolve the actual namespace using Blood's parser. The entry block supplies
+/// only simulated streams. Its result distinguishes a failed main from a trap.
+priv fn course_wrapper(source: str, path: str, mode: CourseMode) -> Option<str> fails { CourseError } {
+    let file = blood.parse(source) catch {
+        blood.Rejected { diags } => {
+            let fault = blood.drive_core.Fault.rejected(.Load, path, diags)
+            let context: Option<blood.diag.DiagSpanContext> = .Some(.Text {
+                path: path.clone(), source: source.clone(), default_ns: "",
+            })
+            fail CourseError { message: blood.diag.render_fault_with_context(fault, context, .Compact) }
+        }
+    }
+    // The read-only package manifest selects welcome.main, whichever file defines it.
+    let entry = file.items.find { item =>
+        item.name == "main" && !item.private_item && (!(mode is .Package) || item.ns == "welcome")
+    }
+    let .Some(item) = entry else { return .None }
+    let .Fn { generics, params, ret, fails_row, .. } = item.kind else {
+        fail CourseError { message: "Use a function for main." }
+    }
+    if item.ns == "" || item.ns == "course_capture" || params.len() > 0u64 || generics.len() > 0u64 {
+        fail CourseError { message: "Use a namespace and a main() with no parameters." }
+    }
+    let call = "${item.ns}.main()"
+    // Preserve the declared errors in the same lexical namespace. This keeps
+    // private error types visible and lets the VM report which one escaped.
+    let failure = ""
+    if fails_row is .Declared { errors } && errors.len() > 0 {
+        let names = ""
+        for id in errors {
+            let span = file.types[id.index()].span
+            if names.len() > 0 { names.push(", ") }
+            names.push(source[span.lo.to_u64()..span.hi.to_u64()])
+        }
+        failure = " fails { $names }"
+        call.push("?")
+    }
+    let body = "let _ = $call; 0u64"
+    if ret is .Some(ty) {
+        let kind = file.types[ty.index()].kind
+        if kind is .Path { name, .. } && name == "u8" {
+            body = "let status = $call; status.to_u64()"
+        } else if !(kind is .Unit) {
+            fail CourseError { message: "main must return () or a u8 exit status." }
+        }
+    }
+    let services = "std.sys.Stdio.Lesson"
+    if mode is .Cli {
+        services.push(", std.sys.Env.Test")
+        body = "course_env.setup(); $body"
+    }
+    let wrapper = "namespace course_capture\nnamespace ${item.ns}\n\n"
+    wrapper.push("pub fn course_capture.main() -> u64$failure {\n")
+    wrapper.push("    provide { $services } {\n")
+    wrapper.push("        std.sys.Stdio.write_out(\"\") ?? return 256u64\n")
+    wrapper.push("        $body\n    }\n}\n")
+    .Some(move wrapper)
+}
+
+priv fn close_course(move units: Vec<blood.ingest.SourceUnit>, mode: CourseMode) -> blood.query.ClosedBundle
+needs { std.sys.Fs, std.sys.Process }
+fails { CourseError } {
+    let CourseSession { session, products, .. } = inspect_course(move units, mode)?
+    defer session.close()
+    session.closed(products[0]) ?? fail CourseError { message: "Could not prepare the checked entry point." }
+}
+
+priv fn course_output(bundle: blood.query.ClosedBundle, mut cap: blood.eval.TraceCapture)
+fails { CourseError, blood.eval.Gap, blood.eval.Trap } {
+    let units = [row.unit.clone() for row in bundle.units]
+    let constants = [row.baked.clone() for row in bundle.consts]
+    let runtime = [blood.link.RtBinding { name: row.name.clone(), id: bundle.units[row.unit_index].content } for row in bundle.runtime]
+    let .Main { entry_unit, .. } = bundle.entry else {
+        fail CourseError { message: "Missing function entry." }
+    }
+    let entry = bundle.units[entry_unit].unit.id
+    let module = try {
+        blood.link.link_bir_named(units, bundle.sigs, constants, [], runtime, bundle.target, compiler.EntryAbi.Report,
+            .Some(entry), .AllowWithProof, .Refuse, .OmitImplicit, bundle.nominal_keys)?.wire.module
+    } catch {
+        compiler.BodyGap { reason } => fail CourseError { message: "Link error: $reason" }
+        _ => fail CourseError { message: "Could not link program." }
+    }
+    let heap = blood.eval.heap_new()
+    let answer = blood.eval.eval_lesson(module, module.entry, mut heap, blood.eval.EvalRun {
+        budget: blood.eval.Budget { max_steps: 1_000_000, max_bytes: 4_194_304 },
+        target_os: blood.eval.interp_guest_os(bundle.target),
+        ptr_width: blood.eval.interp_guest_ptr_width(bundle.target),
+    }, mut cap)?
+    let status = if module.functions[module.entry.to_u64()].function.fails is .Some {
+        let tag = blood.eval.heap_enum_tag(heap, answer.value)?.to_u64()
+        if tag != 0 {
+            let name = ""
+            if bundle.def_rows.lookup(bundle.units[entry_unit].content) is .Some(row) {
+                let names = (try blood.link.failure_error_names(row.to_u64(), bundle.sigs)).ok() ?? []
+                if tag <= names.len() && names[tag - 1] != "" { name = ": ${names[tag - 1]}" }
+            }
+            fail CourseError { message: "main returned an unhandled error$name. Use catch to handle it." }
+        }
+        blood.eval.eval_bits(blood.eval.heap_enum_field(heap, answer.value, 1, 0)?)?
+    } else {
+        blood.eval.eval_bits(answer.value)?
+    }
+    if status == 256 { fail CourseError { message: "Could not open the output stream." } }
+    if status != 0 { fail CourseError { message: "Program exited with status $status." } }
+}
+
+/// The library is pinned at build time. All editable bytes are separate user
+/// sources, including the second file in the package lesson.
+priv fn course_run(input: [u8], mut cap: blood.eval.TraceCapture) -> str
+fails { CourseError, std.Malformed, blood.eval.Gap, blood.eval.Trap } {
+    if input.len() < 9u64 { fail CourseError { message: "Missing standard library." } }
+    let end = std.bytes.load_u32_le(input, 0u64).to_u64() + 4u64
+    let start = end + 5u64
+    if start > input.len() || input.len() - start > 16_384u64 {
+        fail CourseError { message: "Source exceeds 16 KiB." }
+    }
+    let library = input[4u64..end]
+    if std.crypto.sha256(library) != course_digest() {
+        fail CourseError { message: "Standard library mismatch. Reload the page and try again." }
+    }
+    let mode: CourseMode = match input[end] {
+        0 => .Program,
+        1 => .Package,
+        2 => .Tests,
+        3 => .Cli,
+        _ => fail CourseError { message: "Unknown run mode." },
+    }
+    let split = start + std.bytes.load_u32_le(input, end + 1u64).to_u64()
+    if split > input.len() { fail CourseError { message: "Missing source." } }
+    let main = std.bytes.to_str(input[start..split])?
+    let units = course_library(library)?
+    if mode is .Tests {
+        units.push(course_file("src/main_tests.blood", move main))
+        return provide { std.sim.SimDisk } {
+            provide { std.sys.SimFs, std.sys.Process.Test } { course_tests(move units)? }
+        }
+    }
+    let wrapper = course_wrapper(main, "src/main.blood", mode)?
+    units.push(course_file("src/main.blood", move main))
+    if mode is .Package {
+        let greetings = std.bytes.to_str(input[split..])?
+        if wrapper is .None { wrapper = course_wrapper(greetings, "src/greetings.blood", mode)? }
+        units.push(course_file("src/greetings.blood", move greetings))
+    } else if mode is .Cli {
+        units.push(course_file("src/inputs.blood", std.bytes.to_str(input[split..])?))
+    }
+    let .Some(entry) = move wrapper else {
+        if mode is .Package {
+            fail CourseError { message: "package.blood expects welcome.main. Define pub fn main() in namespace welcome." }
+        }
+        fail CourseError { message: "Define a public entry point: pub fn main()." }
+    }
+    units.push(course_file("src/capture.blood", move entry))
+    let bundle = provide { std.sim.SimDisk } {
+        provide { std.sys.SimFs, std.sys.Process.Test } { close_course(move units, mode)? }
+    }
+    course_output(bundle, mut cap)?
+    ""
+}
+
+priv fn interpret_course() -> u8 needs { std.sys.Stdio } {
+    let cap = blood.eval.TraceCapture {}
+    let (ok, report) = try {
+        let bytes = std.sys.Stdio.read_all_bytes(8_388_608u64)?
+        (true, course_run(bytes.view_of(), mut cap)?)
+    } catch {
+        CourseError { message } => (false, move message),
+        blood.eval.Gap { what } => (false, move what),
+        blood.eval.Trap { kind, detail, .. } => {
+            let why = compiler.trap_name(kind)
+            (false, if detail == "" { "Runtime check: $why" } else { "Runtime check: $why: $detail" })
+        }
+        std.Malformed { .. } => (false, "Source is not UTF-8."),
+        std.sys.IoError { .. } => (false, "Could not read the program."),
+    }
+    // Flush both streams even on a trap. A scalar may span several writes.
+    try {
+        let out = std.bytes.to_str(cap.lesson.stdout.view_of())?
+        let err = std.bytes.to_str(cap.lesson.stderr.view_of())?
+        if out.len() > 0 { std.sys.Stdio.write_out(out)? }
+        if err.len() > 0 {
+            std.sys.Stdio.write_err_bytes(err)?
+            if !ok && !err.ends_with("\n") { std.sys.Stdio.eprintln("") }
+        }
+        if !ok { std.sys.Stdio.eprintln(report); return 1u8 }
+        if report.len() > 0 { std.sys.Stdio.write_out(report)? }
+        0u8
+    } catch {
+        std.Malformed { .. } => { std.sys.Stdio.eprintln("Program output is not UTF-8."); 1u8 }
+        std.sys.IoError { .. } => 2u8
+    }
+}
+
+pub fn run_course() -> u8 {
+    provide { std.sys.SystemStdio } { interpret_course() }
+}

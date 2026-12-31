@@ -1,0 +1,14 @@
+namespace sorting
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let score: u64 = 6
+    let scores: Vec<u64> = [8, score, 10]
+    scores.sort_by { a, b => b.cmp(a) }
+
+    let labels = scores.map { n => "$n" }
+    let ranking = std.text.join(labels, ", ")
+    std.sys.Stdio.write_out("$ranking\n")?
+}

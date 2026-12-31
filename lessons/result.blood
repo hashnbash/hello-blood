@@ -1,0 +1,21 @@
+namespace reservation
+
+priv struct Shortfall { available: u64 }
+
+priv fn book(n: u64) -> u64 fails { Shortfall } {
+    if n > 5 { fail Shortfall { available: 5 } }
+    n
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let count: u64 = 2
+    let result: Result<u64, Shortfall> = try book(count)
+    let message = match result {
+        .Ok(n) => "Reserved $n",
+        .Err(e) => "Only ${e.available} available",
+    }
+    std.sys.Stdio.write_out("$message\n")?
+}

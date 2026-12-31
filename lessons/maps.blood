@@ -1,0 +1,14 @@
+namespace leaderboard
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let player = "Ada"
+    let scores: Map<str, u64> = Map.new()
+    scores.insert("Ada", 8)
+    scores.insert("Sam", 9)
+    scores.insert("Sam", 15)
+    let score = scores.lookup(player) ?? 0
+    std.sys.Stdio.write_out("$player: $score\n")?
+}

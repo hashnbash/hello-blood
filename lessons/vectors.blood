@@ -1,0 +1,12 @@
+namespace palette
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let index: u64 = 0
+    let colors: Vec<str> = ["red", "green"]
+    colors.push("blue")
+    let color = colors.get_cloned(index) ?? "missing"
+    std.sys.Stdio.write_out("$color\n")?
+}

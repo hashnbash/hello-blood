@@ -1,0 +1,25 @@
+namespace batch_cost
+
+priv fn total_cost(n: u64) -> u64 {
+    let total: u64 = 0
+    for cost in 1..=n {
+        total += cost
+    }
+    total
+}
+
+pub fn bench_total(mut b: std.perf.Bencher) -> u64 {
+    let total: u64 = 0
+    while b.step() {
+        let n: u64 = 4096
+        total = total_cost(n.black_box()).black_box()
+    }
+    total
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    std.sys.Stdio.write_out("${total_cost(4096)}\n")?
+}

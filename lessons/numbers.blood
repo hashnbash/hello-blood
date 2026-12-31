@@ -1,0 +1,11 @@
+namespace temperature
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let sum: i64 = -5
+    let days: u64 = 2
+    let avg = sum.to_f64() / days.to_f64()
+    std.sys.Stdio.write_out("Average: $avg °C\n")?
+}

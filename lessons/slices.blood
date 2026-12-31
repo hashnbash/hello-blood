@@ -1,0 +1,18 @@
+namespace totals
+
+priv fn sum(numbers: [u64]) -> u64 {
+    let total: u64 = 0
+    for n in numbers { total += n }
+    total
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let count: u64 = 2
+    let entries: Vec<u64> = [4, 7, 9, 12]
+    let end = std.num.min(count, entries.len())
+    let total = sum(entries.view_of()[0..end])
+    std.sys.Stdio.write_out("Sum: $total\n")?
+}

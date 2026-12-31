@@ -1,0 +1,14 @@
+namespace unicode
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let text = "A€B"
+    let count: u64 = 0
+    for _ in text.chars() {
+        count += 1
+    }
+    let report = "${text.len()} bytes, $count scalars"
+    std.sys.Stdio.write_out("$report\n")?
+}

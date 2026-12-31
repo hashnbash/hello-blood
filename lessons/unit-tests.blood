@@ -1,0 +1,18 @@
+namespace unit_tests
+
+priv fn boxes_needed(books: u64) -> u64 {
+    let full = books / 6
+    if books % 6 == 0 { full } else { full + 1 }
+}
+
+test "empty shipment needs no boxes" {
+    assert boxes_needed(0) == 0
+}
+
+test "exact fit needs no extra box" {
+    assert boxes_needed(12) == 2
+}
+
+test "leftovers need one more box" {
+    assert boxes_needed(13) == 3
+}

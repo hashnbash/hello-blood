@@ -1,0 +1,11 @@
+namespace ride
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let height: u64 = 110
+    let ticket = false
+    let allowed = height >= 120 && ticket
+    std.sys.Stdio.write_out("Allowed: $allowed\n")?
+}

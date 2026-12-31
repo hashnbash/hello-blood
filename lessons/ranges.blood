@@ -1,0 +1,13 @@
+namespace reading
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let days: u64 = 3
+    let pages: u64 = 0
+    for day in 0..days {
+        pages += day + 1
+    }
+    std.sys.Stdio.write_out("$pages pages\n")?
+}

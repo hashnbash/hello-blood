@@ -1,0 +1,13 @@
+namespace pages
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let input = "10"
+    let size = std.num.parse_u64(input.trim()) ?? {
+        std.sys.Stdio.write_out("Using the default\n")?
+        25
+    }
+    std.sys.Stdio.write_out("Page size: $size\n")?
+}

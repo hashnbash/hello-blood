@@ -1,0 +1,19 @@
+namespace handles
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let share = false
+    let original = Shared.new<u64>(42)
+    defer Shared.release(move original)
+
+    let count = if share {
+        let second = original.share()
+        defer Shared.release(move second)
+        original.strong_count()
+    } else {
+        original.strong_count()
+    }
+    std.sys.Stdio.write_out("Handles at check: $count\n")?
+}

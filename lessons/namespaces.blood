@@ -1,0 +1,16 @@
+namespace hike
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let trips: u64 = 2
+    let km = trail.TRIP_KM * trips
+    std.sys.Stdio.write_out("Distance: $km km\n")?
+}
+
+namespace trail
+
+// Distance to the lookout, one way.
+priv const OUT_KM: u64 = 3
+pub const TRIP_KM: u64 = OUT_KM * 2

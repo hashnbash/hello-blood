@@ -1,0 +1,22 @@
+namespace fares
+
+priv service Fare {
+    fn total(rides: u64) -> u64
+}
+
+priv layer FlatRate(rate: u64): Fare {
+    fn total(rides: u64) -> u64 {
+        rides * rate
+    }
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let rate: u64 = 2
+    let total = provide { FlatRate(rate) } {
+        Fare.total(3)
+    }
+    std.sys.Stdio.write_out("Fare: $total credits\n")?
+}

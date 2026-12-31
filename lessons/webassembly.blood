@@ -1,0 +1,18 @@
+namespace image_memory
+
+priv fn rgba_bytes(width: u64, height: u64) -> u64 {
+    width * height * 4
+}
+
+pub fn main()
+    needs { std.sys.Stdio }
+    fails { std.sys.IoError }
+{
+    let width: u64 = 64
+    let height: u64 = 64
+    let bytes = rgba_bytes(width, height)
+    let kib = (bytes + 1023) / 1024
+    std.sys.Stdio.write_out(
+        "$bytes bytes ($kib KiB)\n"
+    )?
+}
