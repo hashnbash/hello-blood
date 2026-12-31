@@ -1,5 +1,7 @@
 # Hello Blood
 
+[Browse all lessons](https://hello-blood.hashnbash.com/) · [Start with Hello, Blood 🩸](https://hello-blood.hashnbash.com/lessons/hello-blood)
+
 An interactive course for [Blood 0.0.28](https://github.com/anomalyco/blood/tree/v0.0.28). The [lesson index](src/course/index.ts) groups 75 lessons into 12 chapters, from **Hello, Blood 🩸** through ownership, services, testing, concurrency and small projects.
 
 Search by concept or lesson number, or open a lesson directly at `/lessons/<id>`. Every example runs in the browser. Progress and drafts stay in local storage, with an in-memory fallback until reload. There are no accounts, analytics or server-side code execution.
@@ -64,15 +66,22 @@ The [runtime build](scripts/runtime.ts) uses `tar`, `patch`, a POSIX shell and a
 
 ## Cloudflare Workers
 
-[`wrangler.jsonc`](wrangler.jsonc) serves `dist/` using Workers Static Assets. [Vite](vite.config.ts) generates an HTML page for each lesson and adds one-year cache rules for the fingerprinted assets to [`public/_headers`](public/_headers). Missing lessons and assets return a 404. The build checks Wrangler’s 100-rule limit.
+The site serves `dist/` using Workers Static Assets. [Vite](vite.config.ts) generates an HTML page for each lesson and adds one-year cache rules for fingerprinted assets to [`public/_headers`](public/_headers). Missing lessons and assets return a 404. The build checks Cloudflare’s 100-rule limit.
 
 ```sh
 npm run build
 npm run preview                # Local Wrangler server
-npx wrangler deploy --dry-run  # Validate without publishing
 ```
 
-To publish, authenticate Wrangler with the intended Cloudflare account and run `npm run deploy`. This rebuilds the site before deployment.
+Publishing uses the [Cloudflare CLI](https://developers.cloudflare.com/cf/get-started/) (`cf`), which signs in separately from Wrangler. Install it with a supported Node.js version and use `cf auth whoami` to check the account. [`cloudflare.config.ts`](cloudflare.config.ts) sets the production domain and disables `workers.dev` and preview URLs. For a fork, change the Worker name and domain to ones you control.
+
+Two Cloudflare rules apply only to `hello-blood.hashnbash.com`. A [Single Redirect](https://developers.cloudflare.com/rules/url-forwarding/single-redirects/) upgrades HTTP to HTTPS, preserving the path and query string. A [Configuration Rule](https://developers.cloudflare.com/rules/configuration-rules/settings/#disable-real-user-monitoring-rum) disables automatic Web Analytics injection. These rules live in the zone and are separate from the Worker deployment.
+
+```sh
+cf deploy ./dist --dry-run             # Validate the current build without publishing
+npm run deploy                         # Rebuild and publish to the configured domain
+HELLO_BLOOD_LIVE=1 npx playwright test # Run the browser suite against that domain
+```
 
 ## Licenses
 

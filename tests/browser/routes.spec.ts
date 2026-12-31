@@ -1,6 +1,22 @@
 import { expect, test } from '@playwright/test'
 import { chapters } from '../../src/course/index.ts'
 
+if (process.env.HELLO_BLOOD_LIVE === '1') {
+  test('HTTP preserves the lesson URL on HTTPS and the edge serves only course scripts', async ({ request, baseURL }) => {
+    const lesson = new URL('/lessons/hello-blood?from=index&name=Hello%20Blood', baseURL)
+    const response = await request.get(lesson.href.replace(/^https:/, 'http:'), { maxRedirects: 0 })
+    expect(response.status()).toBe(301)
+    expect(response.headers().location).toBe(lesson.href)
+
+    for (const path of ['/', lesson.href, '/lessons/no-such-lesson']) {
+      const html = await (await request.get(path)).text()
+      const scripts = [...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0])
+      expect(scripts, path).toHaveLength(path === '/lessons/no-such-lesson' ? 0 : 1)
+      for (const script of scripts) expect(script).toMatch(/\bsrc="\/assets\/[^"]+\.js"/)
+    }
+  })
+}
+
 test('every lesson has a direct static route', async ({ request }) => {
   const lessons = chapters.flatMap(chapter => chapter.lessons)
   await Promise.all(lessons.map(async ({ id }) => {

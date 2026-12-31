@@ -18,10 +18,10 @@
     "check:runtime": "node --test tests/runtime/*.test.ts",
     "check": "tsc --noEmit && node --test tests/*.test.ts",
     "build": "npm run check && vite build",
-    "preview": "wrangler dev --local",
+    "preview": "wrangler dev --local --experimental-new-config",
     "pretest:e2e": "npm run build",
     "test:e2e": "playwright test",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && cf deploy ./dist"
   },
   "dependencies": {
     "fflate": "0.8.4",
