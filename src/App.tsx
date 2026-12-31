@@ -197,8 +197,8 @@ export function App() {
             }}>
             {dark ? <Sun size={20} /> : <Moon size={19} />}
           </button>
-          <a className="icon-button tip github" aria-label="Blood on GitHub" data-tip="Blood on GitHub"
-            href="https://github.com/anomalyco/blood" rel="noreferrer" target="_blank"><GitHub /></a>
+          <a className="icon-button tip github" aria-label="Hello Blood on GitHub" data-tip="Hello Blood on GitHub"
+            href="https://github.com/hashnbash/hello-blood" rel="noreferrer" target="_blank"><GitHub /></a>
         </div>
       </div>
     </header>
